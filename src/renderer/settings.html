@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+    <title>Einstellungen</title>
+    <style>
+      :root { color-scheme: light dark; --brand: #7382d9; }
+      body {
+        margin: 0; padding: 1.5rem;
+        font-family: -apple-system, Segoe UI, system-ui, sans-serif;
+        font-size: 14px; line-height: 1.5; color: #1a1a2e; background: #fafafc;
+      }
+      @media (prefers-color-scheme: dark) { body { color: #e8e8f0; background: #1a1a2e; } .card { background: #24243e !important; border-color: #ffffff1a !important; } input, select { border-color: #ffffff2e !important; } }
+      h1 { font-size: 1.15rem; margin: 0 0 1rem; }
+      .card { background: #fff; border: 1px solid #00000012; border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: 0.9rem; }
+      .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--brand); margin: 0 0 0.6rem; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .muted { opacity: 0.7; }
+      button {
+        font: inherit; padding: 0.4rem 0.85rem; border-radius: 7px; border: 1px solid #00000018;
+        background: var(--brand); color: #fff; cursor: pointer;
+      }
+      button.secondary { background: transparent; color: var(--brand); border-color: var(--brand); }
+      button:disabled { opacity: 0.5; cursor: default; }
+      select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
+      .status { font-size: 0.85rem; opacity: 0.8; margin-top: 0.5rem; min-height: 1.2em; }
+      label.switch { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+      .field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+      .field label { flex: 1; }
+      .field input[type=text], .field input[type=number], .field select {
+        font: inherit; color: inherit; background: transparent;
+        border: 1px solid #00000026; border-radius: 7px; padding: 0.3rem 0.5rem; width: 12rem;
+      }
+      .field input[type=number] { width: 6.5rem; }
+      .hint { font-size: 0.78rem; opacity: 0.6; margin: 0 0 0.8rem; }
+    </style>
+  </head>
+  <body>
+    <h1>ProcessFox — Einstellungen</h1>
+
+    <div class="card">
+      <h2>n8n-Version</h2>
+      <div class="row">
+        <div>Installiert: <strong id="installed">…</strong></div>
+        <button id="checkN8n" class="secondary">Nach Updates suchen</button>
+      </div>
+      <div class="status" id="n8nStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>Start</h2>
+      <label class="switch"><input type="checkbox" id="autostart" /> Beim Anmelden automatisch starten</label>
+    </div>
+
+    <div class="card">
+      <h2>n8n-Instanz</h2>
+      <div class="field">
+        <label for="tz">Zeitzone</label>
+        <input type="text" id="tz" placeholder="Europe/Berlin" />
+      </div>
+      <div class="hint">IANA-Zeitzone für geplante Workflows (Standard: aus dem System).</div>
+
+      <div class="field">
+        <label for="locale">Sprache der Oberfläche</label>
+        <select id="locale" disabled title="Diese n8n-Version enthält nur englische Sprachdateien">
+          <option value="en">English</option>
+          <option value="de">Deutsch</option>
+        </select>
+      </div>
+      <div class="hint">Aktuell nur Englisch verfügbar – diese n8n-Version bringt keine weiteren Sprachdateien mit.</div>
+
+      <div class="field">
+        <label for="concurrency">Parallele Ausführungen</label>
+        <select id="concurrency">
+          <option value="-1">Unbegrenzt</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div class="hint">Niedriger begrenzen schont den Arbeitsspeicher (z.B. bei lokalem Ollama).</div>
+
+      <div class="field">
+        <label for="maxAgeDays">Ausführungen aufbewahren (Tage)</label>
+        <input type="number" id="maxAgeDays" min="1" step="1" />
+      </div>
+      <div class="field">
+        <label for="maxCount">Max. gespeicherte Ausführungen</label>
+        <input type="number" id="maxCount" min="0" step="100" />
+      </div>
+      <div class="hint">Ältere bzw. überzählige Ausführungen werden automatisch gelöscht (hält die Datenbank klein).</div>
+
+      <label class="switch"><input type="checkbox" id="vacuum" /> Beim Start Datenbank-Speicher freigeben (VACUUM)</label>
+
+      <div class="row" style="margin-top: 0.9rem;">
+        <button id="saveSettings">Speichern & n8n neu starten</button>
+      </div>
+      <div class="status" id="settingsStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>App</h2>
+      <div class="row">
+        <button id="checkApp" class="secondary">Nach App-Updates suchen</button>
+        <button id="openLogs" class="secondary">Log-Ordner öffnen</button>
+      </div>
+    </div>
+
+    <script>
+      const L = window.launcher;
+      const $ = (id) => document.getElementById(id);
+
+      async function loadVersion() {
+        $('installed').textContent = (await L.getInstalledVersion()) ?? 'unbekannt';
+      }
+
+      $('checkN8n').onclick = async () => {
+        const btn = $('checkN8n'); btn.disabled = true;
+        $('n8nStatus').textContent = 'Verfügbare Versionen werden abgerufen …';
+        try {
+          const { latest } = await L.getAvailableVersions();
+          const current = await L.getInstalledVersion();
+          if (!latest) { $('n8nStatus').textContent = 'Konnte Versionen nicht abrufen.'; return; }
+          if (latest === current) { $('n8nStatus').textContent = `Aktuell (${current}).`; return; }
+          $('n8nStatus').innerHTML = '';
+          const b = document.createElement('button');
+          b.textContent = `Auf ${latest} aktualisieren`;
+          b.onclick = async () => {
+            b.disabled = true; $('n8nStatus').textContent = `Update auf ${latest} läuft … (DB wird gesichert)`;
+            await L.updateN8n(latest);
+            $('n8nStatus').textContent = 'Update abgeschlossen.';
+            loadVersion();
+          };
+          $('n8nStatus').appendChild(b);
+        } finally { btn.disabled = false; }
+      };
+
+      (async () => { $('autostart').checked = await L.getAutostart(); })();
+      $('autostart').onchange = (e) => L.setAutostart(e.target.checked);
+
+      async function loadN8nSettings() {
+        const s = await L.getSettings();
+        $('tz').value = s.timezone ?? '';
+        // Locale dropdown is disabled (only English ships with n8n); always
+        // reflect English so the control matches the hint.
+        $('locale').value = 'en';
+        $('concurrency').value = String(s.concurrency ?? -1);
+        $('maxAgeDays').value = Math.max(1, Math.round((s.executionMaxAgeHours ?? 336) / 24));
+        $('maxCount').value = s.executionMaxCount ?? 10000;
+        $('vacuum').checked = !!s.vacuumOnStartup;
+      }
+
+      $('saveSettings').onclick = async () => {
+        const btn = $('saveSettings'); btn.disabled = true;
+        $('settingsStatus').textContent = 'Wird gespeichert, n8n startet neu …';
+        try {
+          const tz = $('tz').value.trim();
+          const payload = {
+            locale: $('locale').value,
+            concurrency: parseInt($('concurrency').value, 10),
+            executionMaxAgeHours: Math.max(1, parseInt($('maxAgeDays').value, 10) || 14) * 24,
+            executionMaxCount: Math.max(0, parseInt($('maxCount').value, 10) || 0),
+            vacuumOnStartup: $('vacuum').checked,
+          };
+          // Omit timezone when blank so the stored value is kept (not cleared).
+          if (tz) payload.timezone = tz;
+          await L.saveSettings(payload);
+          await L.restartN8n();
+          $('settingsStatus').textContent = 'Gespeichert und übernommen.';
+          loadN8nSettings();
+        } catch (err) {
+          $('settingsStatus').textContent = 'Fehler: ' + err;
+        } finally { btn.disabled = false; }
+      };
+
+      $('checkApp').onclick = () => L.checkAppUpdate();
+      $('openLogs').onclick = () => L.openLogs();
+
+      loadVersion();
+      loadN8nSettings();
+    </script>
+  </body>
+</html>

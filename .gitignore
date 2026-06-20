@@ -1,0 +1,19 @@
+node_modules/
+dist/
+release/
+spike/
+*.log
+.DS_Store
+resources/node-runtime/
+
+# Claude Code local config (not for the public repo)
+.claude/
+
+# Note: build/tray*.png are now real committed assets derived from
+# build/fox_mini-icon.png (no longer generated), so they are NOT ignored.
+
+# Defense-in-depth: never commit any local secret store
+secrets.bin
+*.pem
+.env
+.env.*

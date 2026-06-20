@@ -1,0 +1,26 @@
+{
+  "name": "processfox",
+  "productName": "ProcessFox",
+  "version": "0.1.0",
+  "description": "ProcessFox — an unofficial desktop launcher that downloads, runs and updates a local n8n instance (macOS + Windows). Not affiliated with n8n GmbH / n8n.io.",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "start": "npm run build && electron .",
+    "dev": "npm run build && electron . --enable-logging",
+    "dist": "npm run build && electron-builder",
+    "dist:local": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg -p never",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.0.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
+  }
+}
